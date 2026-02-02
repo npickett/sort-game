@@ -22,6 +22,7 @@ var hover_color: Color = Color(0.35, 0.45, 0.7, 1)
 
 
 func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	_update_panel_color(normal_color)
 
 
@@ -50,24 +51,30 @@ func _gui_input(event: InputEvent) -> void:
 		return
 
 	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			if event.pressed:
-				is_dragging = true
-				drag_offset = get_local_mouse_position()
-				original_position = global_position
-				z_index = 100
-				_update_panel_color(drag_color)
-				drag_started.emit(self)
-			else:
-				is_dragging = false
-				z_index = 0
-				_update_panel_color(normal_color)
-				dropped.emit(self, global_position)
-				drag_ended.emit(self)
+		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			is_dragging = true
+			drag_offset = get_local_mouse_position()
+			original_position = global_position
+			z_index = 100
+			_update_panel_color(drag_color)
+			drag_started.emit(self)
+			accept_event()
+
+
+func _input(event: InputEvent) -> void:
+	if not is_dragging:
+		return
+
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+			is_dragging = false
+			z_index = 0
+			_update_panel_color(normal_color)
+			dropped.emit(self, global_position)
+			drag_ended.emit(self)
 
 	elif event is InputEventMouseMotion:
-		if is_dragging:
-			global_position = get_global_mouse_position() - drag_offset
+		global_position = get_global_mouse_position() - drag_offset
 
 
 func reset_position() -> void:
