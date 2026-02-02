@@ -18,6 +18,8 @@ extends Control
 
 var items: Array[SortableItem] = []
 var dragged_item: SortableItem = null
+var drop_indicator: ColorRect = null
+var current_drop_index: int = -1
 
 
 func _ready() -> void:
@@ -32,9 +34,75 @@ func _ready() -> void:
 	GameManager.round_started.connect(_on_round_started)
 	GameManager.hint_used.connect(_on_hint_used)
 
+	# Create drop indicator
+	_create_drop_indicator()
+
 	# Start the round
 	_on_round_started(GameManager.items_to_sort)
 	_update_ui()
+
+
+func _create_drop_indicator() -> void:
+	drop_indicator = ColorRect.new()
+	drop_indicator.custom_minimum_size = Vector2(280, 6)
+	drop_indicator.size = Vector2(280, 6)
+	drop_indicator.color = Color(0.3, 0.8, 0.5, 0.9)
+	drop_indicator.visible = false
+	add_child(drop_indicator)
+
+
+func _process(_delta: float) -> void:
+	if dragged_item:
+		_update_drop_indicator()
+
+
+func _update_drop_indicator() -> void:
+	if not dragged_item:
+		drop_indicator.visible = false
+		return
+
+	var drag_y = dragged_item.global_position.y + dragged_item.size.y / 2
+	var new_drop_index = _calculate_drop_index(drag_y)
+
+	# Check if drag is within valid bounds
+	var container_rect = item_container.get_global_rect()
+	var margin = 100  # Allow some margin outside
+	if drag_y < container_rect.position.y - margin or drag_y > container_rect.end.y + margin:
+		drop_indicator.visible = false
+		current_drop_index = -1
+		return
+
+	current_drop_index = new_drop_index
+	drop_indicator.visible = true
+
+	# Position the indicator
+	if items.size() == 0:
+		drop_indicator.global_position = item_container.global_position
+	elif new_drop_index >= items.size():
+		var last_item = items[items.size() - 1]
+		drop_indicator.global_position = Vector2(
+			last_item.global_position.x,
+			last_item.global_position.y + last_item.size.y + 5
+		)
+	else:
+		var target_item = items[new_drop_index]
+		drop_indicator.global_position = Vector2(
+			target_item.global_position.x,
+			target_item.global_position.y - 8
+		)
+
+
+func _calculate_drop_index(drag_y: float) -> int:
+	var dragged_index = items.find(dragged_item)
+
+	for i in range(items.size()):
+		if i == dragged_index:
+			continue
+		var item = items[i]
+		var item_center_y = item.global_position.y + item.size.y / 2
+		if drag_y < item_center_y:
+			return i
+	return items.size()
 
 
 func _on_round_started(item_values: Array) -> void:
@@ -65,42 +133,53 @@ func _update_ui() -> void:
 
 func _on_item_drag_started(item: SortableItem) -> void:
 	dragged_item = item
+	current_drop_index = items.find(item)
 
 
 func _on_item_drag_ended(_item: SortableItem) -> void:
+	drop_indicator.visible = false
 	dragged_item = null
+	current_drop_index = -1
+	# Snap all items back to their container positions
+	_snap_items_to_positions()
 
 
-func _on_item_dropped(dropped_item: SortableItem, drop_position: Vector2) -> void:
-	# Find the target position in the list
-	var target_index = -1
+func _on_item_dropped(dropped_item: SortableItem, _drop_position: Vector2) -> void:
 	var dropped_index = items.find(dropped_item)
 
-	for i in range(items.size()):
-		if i == dropped_index:
-			continue
-		var item = items[i]
-		if drop_position.y < item.global_position.y + item.size.y / 2:
-			target_index = i
-			break
+	# Use the tracked drop index, or stay in place if invalid
+	var target_index = current_drop_index
+	if target_index < 0 or target_index > items.size():
+		target_index = dropped_index
 
-	if target_index == -1:
-		target_index = items.size() - 1
-
-	# Reorder items array
+	# Adjust target_index since we're removing and reinserting
 	if target_index != dropped_index:
 		items.remove_at(dropped_index)
 		if target_index > dropped_index:
 			target_index -= 1
+		if target_index > items.size():
+			target_index = items.size()
 		items.insert(target_index, dropped_item)
 
 		# Reorder in container
 		_reorder_container()
 
+	# Snap all items to proper positions
+	_snap_items_to_positions()
+
 
 func _reorder_container() -> void:
 	for i in range(items.size()):
 		item_container.move_child(items[i], i)
+
+
+func _snap_items_to_positions() -> void:
+	# Force container to recalculate layout
+	item_container.queue_sort()
+	# Reset any position offsets from dragging
+	await get_tree().process_frame
+	for item in items:
+		item.position = Vector2.ZERO
 
 
 func _on_hint_pressed() -> void:
