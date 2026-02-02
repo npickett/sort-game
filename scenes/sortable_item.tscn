@@ -1,0 +1,25 @@
+[gd_scene load_steps=2 format=3 uid="uid://sortable_item"]
+
+[ext_resource type="Script" path="res://scripts/sortable_item.gd" id="1_item"]
+
+[node name="SortableItem" type="Control"]
+custom_minimum_size = Vector2(280, 70)
+layout_mode = 2
+size_flags_horizontal = 4
+script = ExtResource("1_item")
+
+[node name="Panel" type="Panel" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Label" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_font_sizes/font_size = 28
+text = "Item"
+horizontal_alignment = 1
+vertical_alignment = 1
